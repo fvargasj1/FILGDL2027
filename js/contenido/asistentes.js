@@ -2,9 +2,9 @@
 // [nombre, institución, cargo, país, ciudad, correo]. Cargo y correo pueden quedar vacíos.
 const base = [
   ['Liliana Araujo', 'UDEM', 'Directora de Bibliotecas', 'México', 'Monterrey', 'liliana.araujo@udem.edu.mx'],
-  ['Erik Ortiz', 'Universidad Panamericana', 'Jefe de Bibliotecas', 'México', 'Ciudad de México', 'miortiz@up.edu.mx'],
-  ['Mónica Cristancho', 'Universidad El Bosque', 'Directora de Biblioteca', 'Colombia', 'Bogotá', 'maestrea@uninorte.edu.co'],
-  ['Alejandra Aristizabal', 'Universidad El Bosque', '', 'Colombia', 'Bogotá', ''],
+  ['Erik Ortiz', 'Universidad Panamericana', 'Jefe de Bibliotecas', 'México', 'Guadalajara', 'miortiz@up.edu.mx'],
+  ['Mónica Cristancho', 'El Bosque', 'Directora de Biblioteca', 'Colombia', 'Bogotá', 'maestrea@uninorte.edu.co'],
+  ['Alejandra Aristizabal', 'El Bosque', '', 'Colombia', 'Bogotá', ''],
   ['Gloria Cordoba', 'UAM', 'Directora de Biblioteca', 'Colombia', 'Manizales', 'coord.biblioteca@autonoma.edu.co'],
   ['Oscar Caicedo', 'Remington', '', 'Colombia', 'Medellín', ''],
   ['Verónica Soria', 'UNAM', 'Servicios Bibliotecarios - Central', 'México', 'Ciudad de México', 'bcentral@dgb.unam.mx'],
