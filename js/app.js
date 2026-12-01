@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { ASISTENTES_EJEMPLO } from './contenido/asistentes-ejemplo.js';
+import { ASISTENTES } from './contenido/asistentes.js';
 import { crearStore, identidad } from './datos/crear-store.js';
 import { montarCliente } from './vistas/cliente.js';
 import { capturarCodigoDeUrl, tomarPendiente } from './escaneo.js';
@@ -24,7 +24,7 @@ async function iniciar() {
   const almacen = almacenIdentidad();
   // Lo primero: si se abrió desde un QR o NFC (?c=L05), guardar el código antes de cualquier otra cosa.
   if (capturarCodigoDeUrl(almacen) && location.hash) location.hash = '';
-  const store = await crearStore(config, ASISTENTES_EJEMPLO);
+  const store = await crearStore(config, ASISTENTES);
   const yo = identidad(almacen);
   let desmontar = null;
   async function montar() {

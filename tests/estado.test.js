@@ -14,7 +14,7 @@ function sesion(fase) {
 const lanza = (fn, codigo) => assert.throws(fn, (err) => err instanceof ErrorJuego && err.codigo === codigo);
 const jugadasDe = (e, eq) => e.jugadas.filter(j => j.equipo === eq);
 
-test('fases en orden', () => assert.deepEqual(FASES, ['llegada', 'apertura', 'ronda1', 'ronda2', 'cuentanos', 'cierre', 'gracias']));
+test('fases en orden', () => assert.deepEqual(FASES, ['llegada', 'apertura', 'experiencia', 'ronda1', 'ronda2', 'cuentanos', 'cierre', 'gracias']));
 
 test('ingresar dos veces es idempotente', () => {
   const s = sesion();

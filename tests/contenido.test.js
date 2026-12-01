@@ -40,7 +40,7 @@ test('buscar y normalizar códigos', () => {
   assert.equal(normalizarCodigo('R10'), 'R10');
   assert.equal(normalizarCodigo('hola'), null);
   assert.equal(buscar('L01').tipo, 'liebert');
-  assert.equal(buscar('L01').url, config.liebertBaseUrl);
+  assert.equal(buscar('L01').url, 'https://journals.sagepub.com/loi/THY');
   assert.equal(buscar('A01').url, config.metodosUrl);
   assert.ok(esCarta('A18') && !esCarta('R01') && esReto('R01'));
 });
@@ -58,7 +58,7 @@ test('textos caben en la carta impresa', () => {
 });
 
 test('encuesta y asistentes de ejemplo', () => {
-  assert.equal(PREGUNTAS.length, 5);
+  assert.equal(PREGUNTAS.length, 6);
   assert.ok(CONTACTO_TEXTO.length > 0);
   assert.equal(ASISTENTES_EJEMPLO.length, 18);
   assert.ok(unicos(ASISTENTES_EJEMPLO.map(a => a.id)));

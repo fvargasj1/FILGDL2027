@@ -41,7 +41,7 @@ export function filasExport(e) {
   const votos = Object.fromEntries(resumenVoto(e).map(v => [v.equipo, v.votos]));
   return {
     Asistentes: Object.values(e.asistentes).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(a => ({
-      Nombre: a.nombre, 'Institución': a.institucion, 'País': a.pais, Correo: a.correo,
+      Nombre: a.nombre, 'Institución': a.institucion, Cargo: a.cargo ?? '', 'País': a.pais, Correo: a.correo,
       Registro: a.registro === 'evento' ? 'En el evento' : 'Lista previa',
       'Ingresó': siNo(a.ingreso), Equipo: a.equipo ? EQUIPOS[a.equipo] : '',
     })),
