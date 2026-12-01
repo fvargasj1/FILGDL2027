@@ -1,8 +1,10 @@
 import { h, pintar, datosCarta, vistaCarta, logoFil, nombreEquipo, reloj } from './ui.js';
-import { equiposActivos, MAX_CARTAS_EQUIPO, resumenVoto } from '../logica/estado.js';
+import { equiposActivos, MAX_CARTAS_EQUIPO, resumenVoto, todasLasPalabras } from '../logica/estado.js';
 import { PREGUNTAS, conteoRecursos } from '../contenido/encuesta.js';
 import { config } from '../config.js';
 import { CATALOGO, NIVELES } from '../contenido/experiencia.js';
+import { MAPA } from '../contenido/mapa-america.js';
+import { resumenMapa, ubicarPersona } from '../logica/mapa.js';
 import { avanceExperiencia, resumenRecursos, rankingDeseo, resumenNps, promediosDims, fraseDeClave } from '../logica/experiencia.js';
 import { cargarLibreria } from '../cargar-libreria.js';
 
@@ -60,12 +62,21 @@ export function montarProyector(raiz, store) {
   const conteo = (c) => { const n = { si: 0, aveces: 0, no: 0 }; for (const r of Object.values(estado.respuestas)) if (r.reto === c) n[r.pasa]++; return n; };
 
   const fases = {
-    llegada: () => h('div', { class: 'llegada' },
-      h('div', { style: { display: 'flex', flexDirection: 'column', gap: 'calc(var(--u)*26)' } },
-        h('h1', null, 'Una palabra para Sage'),
-        h('div', { class: 'qr' }, qrSvg(urlCliente()), h('b', null, 'Entra desde tu celular'), h('span', null, urlCliente().replace(/^https?:\/\//, ''))),
-        h('div', { class: 'contador' }, `${ingresados()} de ${Object.keys(estado.asistentes).length} personas en la mesa`)),
-      nube(Object.values(estado.palabras), 'Las palabras irán apareciendo aquí')),
+    // Llegada: mapa animado que recorre a quienes van entrando; abajo, la nube de palabras y el QR para entrar.
+    llegada: () => {
+      recorrido.actualizar(estado);
+      const m = resumenMapa(estado, { soloDentro: true });
+      const nPaises = m.paises.length;
+      return h('div', { class: 'llegada-mapa' },
+        h('div', { class: 'panel-mapa' }, recorrido.nodo,
+          h('div', { class: 'titulo-mapa' }, h('h1', null, 'De dónde viene esta sala'),
+            h('div', { class: 'sub' }, m.personas
+              ? `${m.personas} ${m.personas === 1 ? 'persona' : 'personas'} de ${m.ciudades} ${m.ciudades === 1 ? 'ciudad' : 'ciudades'} en ${nPaises} ${nPaises === 1 ? 'país' : 'países'}`
+              : 'Entra desde tu celular y aparece en el mapa'))),
+        h('div', { class: 'pie-llegada' },
+          h('div', { class: 'col-nube' }, h('span', { class: 'rotulo' }, 'Palabras para Sage'), nube(todasLasPalabras(estado), 'Las palabras irán apareciendo aquí', 0.62)),
+          h('div', { class: 'qr qr-peq' }, qrSvg(urlCliente()), h('b', null, 'Entra desde tu celular'), h('span', null, urlCliente().replace(/^https?:\/\//, '')))));
+    },
 
     apertura: () => h('div', { class: 'portada' },
       h('div', { class: 'grande' }, 'Sage LAB'),
@@ -129,11 +140,131 @@ export function montarProyector(raiz, store) {
           h('div', { class: 'sub' }, 'Por poner sus cartas sobre la mesa.')),
         salir.length
           ? h('div', { class: 'antes-despues' },
-              h('div', { class: 'col' }, h('span', { class: 'rotulo' }, 'Al llegar'), nube(Object.values(estado.palabras), '', 0.55)),
+              h('div', { class: 'col' }, h('span', { class: 'rotulo' }, 'Al llegar'), nube(todasLasPalabras(estado), '', 0.55)),
               h('div', { class: 'col' }, h('span', { class: 'rotulo' }, 'Al salir'), nube(salir, '', 0.55)))
-          : nube(Object.values(estado.palabras), ''));
+          : nube(todasLasPalabras(estado), ''));
     },
   };
+
+  // ---------- Mapa animado de la llegada ----------
+  // Un solo nodo que se conserva entre repintados para que la animación no se reinicie.
+  const recorrido = crearRecorrido();
+  function crearRecorrido() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const s = (tag, attrs = {}) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
+    const svg = s('svg', { class: 'mapa-america', preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': 'Mapa de América con las ciudades de quienes están en la sala' });
+    const capaPaises = s('g'), capaPuntos = s('g');
+    const paises = Object.entries(MAPA.paises).map(([id, d]) => { const el = s('path', { d, class: 'pais', 'vector-effect': 'non-scaling-stroke' }); el.dataset.id = id; capaPaises.append(el); return el; });
+    svg.append(capaPaises, capaPuntos);
+    const tarjeta = h('div', { class: 'tarjeta-mapa', 'aria-live': 'polite' });
+    const nodo = h('div', { class: 'recorrido' }, svg, tarjeta);
+    const quieto = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    let gente = [];            // [{ id, nombre, institucion, ciudad, pais, xy, clave }]
+    let conocidos = null;      // ids ya vistos al actualizar (para detectar llegadas nuevas)
+    let cola = [];             // ids por mostrar; las llegadas nuevas van primero
+    let foco = null;           // persona en pantalla
+    let vb = null, desde = null, hasta = null, t0 = 0, durViaje = 1700, finPaso = 0, paso = 'general';
+    const puntos = new Map();  // clave de ciudad -> { g, halo, pt, txt, n, xy }
+
+    const tamano = () => { const r = svg.getBoundingClientRect(); return r.width && r.height ? r.width / r.height : 16 / 7; };
+    const general = () => { const a = tamano(); const h0 = MAPA.alto * 1.02; return { cx: MAPA.ancho / 2, cy: MAPA.alto / 2, w: h0 * a, h: h0 }; };
+    // La ciudad queda a la izquierda del centro, lejos de la tarjeta (abajo a la derecha).
+    const cerca = (xy) => { const a = tamano(); const h0 = 150; return { cx: xy[0] + h0 * a * 0.14, cy: xy[1] + h0 * 0.04, w: h0 * a, h: h0 }; };
+    const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const mezcla = (a, b, t) => ({ cx: a.cx + (b.cx - a.cx) * t, cy: a.cy + (b.cy - a.cy) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
+    // Al viajar entre dos ciudades lejanas, se aleja un poco a mitad de camino.
+    const arco = (a, b, t) => { const v = mezcla(a, b, suave(t)); const d = Math.hypot(b.cx - a.cx, b.cy - a.cy); const k = 1 + Math.sin(Math.PI * t) * Math.min(1.6, d / 300); return { ...v, w: v.w * k, h: v.h * k }; };
+    const ir = (destino, ahora) => { desde = vb ?? destino; hasta = destino; t0 = ahora; if (quieto) desde = destino; };
+
+    function pintarTarjeta() {
+      tarjeta.replaceChildren();
+      if (paso === 'general' || !foco) {
+        tarjeta.classList.add('general');
+        tarjeta.append(h('b', null, gente.length ? 'Bienvenidos' : 'Escanea el QR'), h('span', null, gente.length ? 'Así se ve la sala desde el mapa.' : 'Cuando entres, tu ciudad aparece aquí.'));
+        return;
+      }
+      tarjeta.classList.remove('general');
+      tarjeta.append(h('span', { class: 'lugar' }, [foco.ciudad, foco.pais].filter(Boolean).join(', ')), h('b', null, foco.nombre), h('span', { class: 'inst' }, foco.institucion));
+      tarjeta.animate?.([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: quieto ? 0 : 450, easing: 'ease-out' });
+    }
+
+    function siguiente(ahora) {
+      const vivos = new Set(gente.map(g => g.id));
+      cola = cola.filter(id => vivos.has(id));
+      if (!cola.length) {
+        if (paso !== 'general') { foco = null; paso = 'general'; ir(general(), ahora); finPaso = ahora + durViaje + 3500; pintarTarjeta(); marcarFoco(); return; }
+        cola = gente.map(g => g.id);  // otra vuelta
+        if (!cola.length) { finPaso = ahora + 3000; return; }
+      }
+      foco = gente.find(g => g.id === cola.shift());
+      paso = 'persona';
+      ir(cerca(foco.xy), ahora);
+      finPaso = ahora + durViaje + 4200;
+      setTimeout(() => { pintarTarjeta(); marcarFoco(); }, quieto ? 0 : durViaje * 0.6);
+    }
+    function marcarFoco() { for (const [k, p] of puntos) p.g.classList.toggle('foco', Boolean(foco && foco.clave === k)); }
+
+    function sincronizarPuntos(m) {
+      const vistos = new Set();
+      for (const p of m.puntos) {
+        vistos.add(p.clave);
+        let el = puntos.get(p.clave);
+        if (!el) {
+          const g = s('g', { class: 'punto-mapa' + (p.aprox ? ' aprox' : '') });
+          const halo = s('circle', { class: 'halo' }), pt = s('circle', { class: 'pt', 'vector-effect': 'non-scaling-stroke' }), anillo = s('circle', { class: 'anillo', 'vector-effect': 'non-scaling-stroke' });
+          const txt = s('text', { class: 'etq-mapa' });
+          g.append(halo, anillo, pt, txt); capaPuntos.append(g);
+          el = { g, halo, pt, anillo, txt };
+          puntos.set(p.clave, el);
+          g.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 600 });
+        }
+        Object.assign(el, { n: p.n, xy: p.xy });
+        el.txt.textContent = p.n > 1 ? `${p.ciudad} ${p.n}` : p.ciudad;
+      }
+      for (const [k, el] of puntos) if (!vistos.has(k)) { el.g.remove(); puntos.delete(k); }
+      const activos = new Set(m.paises.map(p => p.id).filter(Boolean));
+      for (const el of paises) el.classList.toggle('si', activos.has(el.dataset.id));
+      marcarFoco();
+    }
+
+    function cuadro(ahora) {
+      if (nodo.isConnected) {
+        if (!vb) { vb = general(); desde = hasta = vb; finPaso = ahora + 2500; pintarTarjeta(); }
+        const t = Math.min(1, (ahora - t0) / durViaje);
+        vb = t >= 1 ? hasta : arco(desde, hasta, t);
+        svg.setAttribute('viewBox', `${vb.cx - vb.w / 2} ${vb.cy - vb.h / 2} ${vb.w} ${vb.h}`);
+        // Puntos y letras con tamaño fijo en pantalla, sin importar el acercamiento.
+        const px = vb.h / Math.max(1, svg.getBoundingClientRect().height);
+        const maxN = Math.max(1, ...[...puntos.values()].map(p => p.n));
+        for (const p of puntos.values()) {
+          const r = (9 + 9 * Math.sqrt(p.n / maxN)) * px, [x, y] = p.xy;
+          for (const c of [p.pt, p.halo, p.anillo]) { c.setAttribute('cx', x); c.setAttribute('cy', y); }
+          p.pt.setAttribute('r', r); p.halo.setAttribute('r', r + 9 * px); p.anillo.setAttribute('r', r + 16 * px);
+          p.txt.setAttribute('x', x + r + 10 * px); p.txt.setAttribute('y', y + 8 * px); p.txt.setAttribute('font-size', 24 * px); p.txt.setAttribute('stroke-width', 7 * px);
+        }
+        if (ahora >= finPaso) siguiente(ahora);
+      }
+      requestAnimationFrame(cuadro);
+    }
+    requestAnimationFrame(cuadro);
+
+    function actualizar(e) {
+      const nuevos = [];
+      gente = Object.values(e.asistentes).filter(a => a.ingreso)
+        .sort((a, b) => String(a.ingreso).localeCompare(String(b.ingreso)))
+        .map(a => { const u = ubicarPersona(a); return u && { id: a.id, nombre: a.nombre, institucion: a.institucion, ...u }; })
+        .filter(Boolean);
+      for (const g of gente) if (conocidos && !conocidos.has(g.id)) nuevos.push(g.id);
+      if (!conocidos) cola = gente.map(g => g.id);
+      conocidos = new Set(gente.map(g => g.id));
+      // Quien acaba de llegar se muestra enseguida (si estamos en la vista general, sin esperar).
+      if (nuevos.length) { cola = [...nuevos, ...cola.filter(id => !nuevos.includes(id))]; if (paso === 'general') finPaso = Math.min(finPaso, performance.now() + 600); }
+      if (foco) { const f = gente.find(g => g.id === foco.id); if (f) foco = f; }
+      sincronizarPuntos(resumenMapa(e, { soloDentro: true }));
+    }
+    return { nodo, actualizar };
+  }
 
   // ---------- Tu experiencia con Sage ----------
   const logoBlanco = (c, cls = 'logo-b') => c.logo

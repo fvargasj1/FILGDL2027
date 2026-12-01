@@ -31,7 +31,7 @@ function armar() {
   r('cambiarVotacion', { estado: 'abierta' });
   r('votar', { asistente: 'p01', equipo: 'R05' });
   r('votar', { asistente: 'p03', equipo: 'R01' });
-  r('registrar', { id: 'n-nueva1', nombre: 'Rosa Quintero', institucion: 'U. Nueva', pais: 'México', correo: 'rosa@nueva.mx' });
+  r('registrar', { id: 'n-nueva1', nombre: 'Rosa Quintero', institucion: 'U. Nueva', pais: 'México', ciudad: 'Puebla', correo: 'rosa@nueva.mx' });
   r('cambiarFase', { fase: 'cierre' });
   r('guardarEncuesta', { asistente: 'p01', respuestas: { p1: 'Confiable', p4: 4, p6: ['liebert', 'methods'], contacto: true } });
   r('guardarEncuesta', { asistente: 'p02', respuestas: { p1: 'confiable', p5: 5, p6: ['liebert'] } });
@@ -52,7 +52,7 @@ test('filasExport: hojas de detalle con encabezados en español', () => {
   assert.equal(x['Formato preferido'], 'Webinar en vivo');
   assert.equal(h['Experiencia Sage'].find(r => r.Nombre === 'Carlos Mendoza')['Terminó'], 'No');
   assert.equal(h.Asistentes.length, 19);
-  assert.deepEqual(Object.keys(h.Asistentes[0]), ['Nombre', 'Institución', 'Cargo', 'País', 'Correo', 'Registro', 'Ingresó', 'Equipo']);
+  assert.deepEqual(Object.keys(h.Asistentes[0]), ['Nombre', 'Institución', 'Cargo', 'País', 'Ciudad', 'Correo', 'Registro', 'Ingresó', 'Equipo']);
   assert.equal(h.Asistentes.find(a => a.Nombre === 'Rosa Quintero').Registro, 'En el evento');
   assert.deepEqual(h.Palabras.find(p => p.Nombre === 'Ana María Restrepo'), { Nombre: 'Ana María Restrepo', 'Institución': 'Universidad del Valle Norte', 'Al llegar': 'Aliado', 'Al salir': 'Confiable' });
   const eq = h.Equipos.find(x => x['Código reto'] === 'R01');
@@ -65,7 +65,7 @@ test('filasExport: hojas de detalle con encabezados en español', () => {
   const p01 = h.Encuesta.find(r => r.Nombre === 'Ana María Restrepo');
   assert.equal(p01[PREGUNTAS[3].texto], 4);
   assert.equal(p01[PREGUNTAS[5].texto], 'Mary Ann Liebert, Sage Research Methods');
-  assert.equal(p01['Palabra al llegar'], 'Aliado');
+  assert.equal(p01['Palabras al llegar'], 'Aliado');
   assert.equal(p01['Quiere contacto'], 'Sí');
 });
 

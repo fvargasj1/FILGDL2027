@@ -73,7 +73,7 @@ La clave *anon* es pública por diseño: las reglas de `schema.sql` solo permite
 
 ## 5. Antes del evento
 
-1. **Lista de asistentes:** reemplaza los 18 nombres de ejemplo en `js/contenido/asistentes-ejemplo.js` (id, nombre, institución, correo, país).
+1. **Lista de asistentes:** está en `js/contenido/asistentes.js` (nombre, institución, cargo, país, ciudad y correo). La lista de ejemplo de `asistentes-ejemplo.js` solo se usa en las pruebas. Las ciudades que el mapa reconoce están en `js/contenido/geografia.js`; una ciudad que no esté ahí se ubica en el centro de su país.
 2. **Contenido:** todo está en `js/contenido/cartas.js` (retos, revistas, movimientos del asistente). Si cambias un texto **antes** de imprimir, vuelve a generar los impresos (sección 7).
 3. **Enlaces "Pruébalo":** `metodosUrl` y `liebertBaseUrl` en `js/config.js`. Cuando exista la página propia de Liebert, cambia solo `liebertBaseUrl`.
 
@@ -81,7 +81,7 @@ La clave *anon* es pública por diseño: las reglas de `schema.sql` solo permite
 
 | Fase | Qué pasa | Material |
 |---|---|---|
-| Llegada | Cada persona escanea el afiche de entrada, busca su nombre y escribe una palabra para Sage | 2 afiches de entrada |
+| Llegada | Cada persona escanea el afiche de entrada y busca su nombre (desde la 3.ª letra aparecen hasta 5 sugerencias). Quien no está en la lista se registra con nombre, institución, cargo (opcional), país, ciudad y correo; desde cada celular se puede registrar una sola persona. Luego escribe hasta 5 palabras para Sage. El proyector muestra un mapa de América que recorre a cada persona que entra (ciudad, institución y nombre) y abajo la nube de palabras en vivo, con el QR para entrar | 2 afiches de entrada |
 | Apertura | Sage habla; los celulares esperan | |
 | Ronda 1: retos | Un reto impreso en cada mesa. Cada persona lo escanea y queda en el equipo de ese reto (Campus, Skills, Methods...). Responde si le pasa en su institución y conversan | 10 retos, uno por mesa (con 15 a 18 personas se usan 5 o 6) |
 | Ronda 2: cartas | Repartan a cada persona **5 cartas en papel: 3 Liebert y 2 del asistente**. Escanean las que mejor resuelven su reto, hasta 6 por equipo, y marcan una carta clave | 60 cartas Liebert y 36 del asistente |

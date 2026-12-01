@@ -49,7 +49,7 @@ test('conflicto de versión reintenta y conserva ambos cambios', async () => {
   const b = await crearStoreSupabase({ config: cfg, asistentes: ASISTENTES_EJEMPLO, cliente: c, sondeoMs: 0 });
   await Promise.all([a.dispatch('guardarPalabra', { asistente: 'p01', texto: 'uno' }), b.dispatch('guardarPalabra', { asistente: 'p02', texto: 'dos' })]);
   const e = c.filas.get('lab-test').estado;
-  assert.equal(e.palabras.p01, 'uno'); assert.equal(e.palabras.p02, 'dos');
+  assert.deepEqual(e.palabras.p01, ['uno']); assert.deepEqual(e.palabras.p02, ['dos']);
   a.cerrar(); b.cerrar();
 });
 
@@ -66,7 +66,7 @@ test('cambio Realtime notifica a suscriptores', async () => {
   const b = await crearStoreSupabase({ config: cfg, asistentes: ASISTENTES_EJEMPLO, cliente: c, sondeoMs: 0 });
   let visto = null; b.subscribe(e => (visto = e));
   await a.dispatch('guardarPalabra', { asistente: 'p03', texto: 'rigor' });
-  assert.equal(visto.palabras.p03, 'rigor');
+  assert.deepEqual(visto.palabras.p03, ['rigor']);
   a.cerrar(); b.cerrar();
 });
 

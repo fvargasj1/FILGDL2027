@@ -1,6 +1,6 @@
 import { RETOS, EQUIPOS, buscar } from './contenido/cartas.js';
 import { PREGUNTAS, nombreRecurso, conteoRecursos } from './contenido/encuesta.js';
-import { RESPUESTAS_RETO, equiposActivos, resumenVoto } from './logica/estado.js';
+import { RESPUESTAS_RETO, equiposActivos, resumenVoto, palabrasDe, todasLasPalabras } from './logica/estado.js';
 import { CATALOGO, ESTADO_RECURSO, DIMENSIONES, CANALES, ESPERA, PARTICIPO, FORMATOS, PUBLICOS, TEXTOS, nombreCatalogo } from './contenido/experiencia.js';
 import { resumenRecursos, resumenNps, promediosDims, conteoOpciones, frasesAbiertas, avanceExperiencia } from './logica/experiencia.js';
 
@@ -41,12 +41,12 @@ export function filasExport(e) {
   const votos = Object.fromEntries(resumenVoto(e).map(v => [v.equipo, v.votos]));
   return {
     Asistentes: Object.values(e.asistentes).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(a => ({
-      Nombre: a.nombre, 'Institución': a.institucion, Cargo: a.cargo ?? '', 'País': a.pais, Correo: a.correo,
+      Nombre: a.nombre, 'Institución': a.institucion, Cargo: a.cargo ?? '', 'País': a.pais, Ciudad: a.ciudad ?? '', Correo: a.correo,
       Registro: a.registro === 'evento' ? 'En el evento' : 'Lista previa',
       'Ingresó': siNo(a.ingreso), Equipo: a.equipo ? EQUIPOS[a.equipo] : '',
     })),
-    Palabras: Object.values(e.asistentes).filter(a => e.palabras[a.id] || e.encuesta[a.id]?.p1).map(a => ({
-      Nombre: a.nombre, 'Institución': a.institucion, 'Al llegar': e.palabras[a.id] ?? '', 'Al salir': e.encuesta[a.id]?.p1 ?? '',
+    Palabras: Object.values(e.asistentes).filter(a => palabrasDe(e, a.id).length || e.encuesta[a.id]?.p1).map(a => ({
+      Nombre: a.nombre, 'Institución': a.institucion, 'Al llegar': palabrasDe(e, a.id).join(', '), 'Al salir': e.encuesta[a.id]?.p1 ?? '',
     })),
     'Experiencia Sage': filasExperiencia(e),
     Equipos: equiposActivos(e).map(c => {
@@ -71,7 +71,7 @@ export function filasExport(e) {
       Nombre: nombre(id), 'Institución': inst(id), 'Su equipo': EQUIPOS[e.asistentes[id]?.equipo] ?? '', 'Votó por': EQUIPOS[eq] ?? eq,
     })),
     Encuesta: Object.entries(e.encuesta).map(([id, r]) => {
-      const fila = { Nombre: nombre(id), 'Institución': inst(id), 'Palabra al llegar': e.palabras[id] ?? '' };
+      const fila = { Nombre: nombre(id), 'Institución': inst(id), 'Palabras al llegar': palabrasDe(e, id).join(', ') };
       for (const p of PREGUNTAS) fila[p.texto] = p.tipo === 'multiple' ? (r[p.id] ?? []).map(nombreRecurso).join(', ') : (r[p.id] ?? '');
       fila['Quiere contacto'] = siNo(r.contacto);
       return fila;
@@ -125,7 +125,7 @@ export function datosResumen(e) {
     cartas: [...cartas.values()].sort((a, b) => b.veces - a.veces || b.clave - a.clave || a.codigo.localeCompare(b.codigo)).slice(0, 12),
     recursos: conteoRecursos(e.encuesta),
     respondieronRecursos: enc.filter(r => (r.p6 ?? []).length).length,
-    llegar: contar(Object.values(e.palabras)).slice(0, 10),
+    llegar: contar(todasLasPalabras(e)).slice(0, 10),
     salir: contar(enc.map(r => r.p1)).slice(0, 10),
     catalogo: resumenRecursos(e).sort((a, b) => b.puntos - a.puntos || b.brecha - a.brecha || b.tiene - a.tiene),
     respondieronExp: exp.length,

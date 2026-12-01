@@ -21,6 +21,6 @@ test('lista real: se encuentran por nombre y se puede registrar alguien sin corr
   let e = estadoInicial(ASISTENTES);
   assert.deepEqual(buscarPersonas(e, 'pen').map(a => a.nombre), ['Jorge Alejandro Peña']);
   assert.deepEqual(buscarPersonas(e, 'vero').map(a => a.nombre), ['Verónica Soria']);
-  e = aplicar(e, 'registrar', { id: 'n-nuevo1', nombre: 'Ana Prueba', institucion: 'UDEM', pais: 'México', correo: 'ana@udem.edu.mx' }, ctx());
+  e = aplicar(e, 'registrar', { id: 'n-nuevo1', nombre: 'Ana Prueba', institucion: 'UDEM', pais: 'México', ciudad: 'Monterrey', correo: 'ana@udem.edu.mx' }, ctx());
   assert.equal(Object.keys(e.asistentes).length, 13);
 });

@@ -23,7 +23,7 @@ test('dos stores en el mismo canal ven el mismo estado tras dispatch', async () 
   let vistoB = null; b.subscribe(e => (vistoB = e));
   await a.dispatch('guardarPalabra', { asistente: 'p02', texto: 'confianza' });
   await espera();
-  assert.equal(vistoB.palabras.p02, 'confianza');
+  assert.deepEqual(vistoB.palabras.p02, ['confianza']);
   a.cerrar(); b.cerrar();
 });
 

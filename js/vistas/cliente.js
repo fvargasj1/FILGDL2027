@@ -1,10 +1,16 @@
 import { h, pintar, borrador, vistaCarta, datosCarta, logoSage, nombreEquipo, reloj } from './ui.js';
 import { PREGUNTAS, CONTACTO_TEXTO } from '../contenido/encuesta.js';
-import { MAX_PALABRA, MAX_COMENTARIO, MAX_MOTIVO, MAX_CARTAS_EQUIPO, RESPUESTAS_RETO, buscarPersonas, equiposActivos } from '../logica/estado.js';
+import { MAX_PALABRA, MAX_PALABRAS, palabrasDe, MAX_COMENTARIO, MAX_MOTIVO, MAX_CARTAS_EQUIPO, RESPUESTAS_RETO, buscarPersonas, equiposActivos } from '../logica/estado.js';
 import { normalizarCodigo, esReto, esCarta } from '../contenido/cartas.js';
 import { config } from '../config.js';
 import { CATALOGO, ESTADO_RECURSO, DIMENSIONES, NIVELES, CANALES, ESPERA, PARTICIPO, FORMATOS, PUBLICOS, MAX_DESEO, MAX_ABIERTA, TEXTOS, PANTALLAS } from '../contenido/experiencia.js';
 import { faltanRecursos } from '../logica/experiencia.js';
+import { PAISES, CIUDADES, buscarPais } from '../contenido/geografia.js';
+
+// Un registro nuevo por celular. Vale mientras esa persona exista en la sesión (si el facilitador reinicia todo, se libera).
+const CLAVE_REGISTRO = 'lab-registro-dispositivo';
+const leerRegistroDispositivo = () => { try { return globalThis.localStorage?.getItem(CLAVE_REGISTRO) || null; } catch { return null; } };
+const guardarRegistroDispositivo = (id) => { try { globalThis.localStorage?.setItem(CLAVE_REGISTRO, id); } catch { /* sin almacenamiento: no se limita */ } };
 
 const primerNombre = (a) => a?.nombre.split(' ')[0] ?? '';
 
@@ -121,7 +127,7 @@ export function montarCliente(raiz, store, yo, pendiente = null) {
         h('button', { class: 'btn ancho', onclick: () => { yo.set(a.id, a.reinicios); set({ confirmar: null }); hacer('ingreso', 'ingresar', { asistente: a.id }); } }, 'Sí, soy yo'),
         h('button', { class: 'btn sec ancho', onclick: () => set({ confirmar: null }) }, 'No, volver a buscar'));
     }
-    if (ui.registro) return pantallaRegistro();
+    if (ui.registro && !yaRegistro()) return pantallaRegistro();
     const q = ui.busqueda.trim();
     const corto = q.replace(/\s/g, '').length < 3;
     const lista = corto ? [] : buscarPersonas(estado, q);
@@ -137,31 +143,48 @@ export function montarCliente(raiz, store, yo, pendiente = null) {
           ? h('div', { id: 'buscar-ayuda', class: 'lista-personas', role: 'list' },
               lista.map(a => h('button', { class: 'persona', role: 'listitem', onclick: () => set({ confirmar: a.id }) }, h('b', null, a.nombre), h('span', null, a.institucion))))
           : h('p', { id: 'buscar-ayuda', class: 'sutil' }, 'No encontramos ese nombre en la lista.'),
-      corto ? null : h('div', { class: 'registrate' },
-        h('span', null, lista.length ? '¿No apareces?' : '¿Es tu primera vez en la lista?'),
-        h('button', { class: lista.length ? 'btn link' : 'btn ancho', onclick: () => set({ registro: true, error: { ...ui.error, registro: null } }) }, 'Registrarme')),
+      corto ? null : yaRegistro()
+        ? h('p', { class: 'sutil registrate' }, 'Desde este celular ya se registró una persona. Si no apareces en la lista, pide ayuda al equipo Sage.')
+        : h('div', { class: 'registrate' },
+          h('span', null, lista.length ? '¿No apareces?' : '¿Es tu primera vez en la lista?'),
+          h('button', { class: lista.length ? 'btn link' : 'btn ancho', onclick: () => set({ registro: true, error: { ...ui.error, registro: null } }) }, 'Registrarme')),
       err('ingreso'));
   }
 
+  // ¿Este celular ya registró a alguien que sigue en la sesión?
+  const yaRegistro = () => { const id = leerRegistroDispositivo(); return Boolean(id && estado.asistentes[id]); };
+
   function pantallaRegistro() {
-    const campo = (k, etiqueta, attrs = {}) => h('div', { class: 'campo-reg' },
+    const campo = (k, etiqueta, attrs = {}, ayuda = null) => h('div', { class: 'campo-reg' },
       h('label', { for: 'r-' + k }, etiqueta),
-      h('input', { id: 'r-' + k, class: 'campo', 'data-k': 'r-' + k, oninput: borrador, ...attrs }));
+      h('input', { id: 'r-' + k, class: 'campo', 'data-k': 'r-' + k, oninput: borrador, ...attrs }),
+      ayuda ? h('span', { class: 'sutil', style: { fontSize: '13px' } }, ayuda) : null);
+    // Sugerencias de ciudad según el país escrito.
+    const pais = buscarPais(valor('r-pais'));
+    const ciudades = CIUDADES.filter(c => !pais || c.pais === pais.nombre);
     const enviar = () => {
+      if (yaRegistro()) return set({ registro: false });
       const id = 'n-' + (globalThis.crypto?.randomUUID?.().slice(0, 12) ?? Math.random().toString(36).slice(2, 12));
-      const datos = { id, nombre: valor('r-nombre'), institucion: valor('r-institucion'), pais: valor('r-pais'), correo: valor('r-correo') };
+      const datos = { id, nombre: valor('r-nombre'), institucion: valor('r-institucion'), cargo: valor('r-cargo'), pais: valor('r-pais'), ciudad: valor('r-ciudad'), correo: valor('r-correo') };
       hacer('registro', 'registrar', datos, () => {
+        guardarRegistroDispositivo(id);
         yo.set(id, 0);
-        ['nombre', 'institucion', 'pais', 'correo'].forEach(k => limpiar('r-' + k));
+        ['nombre', 'institucion', 'cargo', 'pais', 'ciudad', 'correo'].forEach(k => limpiar('r-' + k));
         ui.registro = false; ui.busqueda = '';
       });
     };
     return h('form', { class: 'bloque', novalidate: true, onsubmit: (e) => { e.preventDefault(); enviar(); } },
       h('h1', null, 'Regístrate'),
-      h('p', { class: 'sutil' }, 'Te toma un minuto. Usaremos estos datos solo para el LAB y para escribirte si nos lo pides.'),
+      h('p', { class: 'sutil' }, 'Te toma un minuto. Usaremos estos datos solo para el LAB y para escribirte si nos lo pides. Desde cada celular se puede registrar una sola persona.'),
       campo('nombre', 'Nombre y apellido', { value: ui.busqueda.trim(), autocomplete: 'name', autocapitalize: 'words', required: true, maxlength: 80 }),
       campo('institucion', 'Institución', { autocomplete: 'organization', required: true, maxlength: 120 }),
-      campo('pais', 'País', { autocomplete: 'country-name', required: true, maxlength: 60 }),
+      campo('cargo', 'Cargo (opcional)', { autocomplete: 'organization-title', maxlength: 100 }),
+      campo('pais', 'País', { autocomplete: 'country-name', required: true, maxlength: 60, list: 'lista-paises',
+        // Solo cambia las sugerencias de ciudad; no repinta (perdería lo que se está escribiendo).
+        oninput: (e) => { borrador(e); const pa = buscarPais(e.target.value); raiz.querySelector('#lista-ciudades')?.replaceChildren(...CIUDADES.filter(c => !pa || c.pais === pa.nombre).map(c => h('option', { value: c.nombre }))); } }),
+      h('datalist', { id: 'lista-paises' }, PAISES.map(p => h('option', { value: p.nombre }))),
+      campo('ciudad', 'Ciudad', { autocomplete: 'address-level2', required: true, maxlength: 60, list: 'lista-ciudades' }),
+      h('datalist', { id: 'lista-ciudades' }, ciudades.map(c => h('option', { value: c.nombre }))),
       campo('correo', 'Correo', { type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', required: true, maxlength: 120 }),
       err('registro'),
       h('button', { class: 'btn ancho', type: 'submit' }, 'Registrarme y entrar'),
@@ -169,23 +192,23 @@ export function montarCliente(raiz, store, yo, pendiente = null) {
   }
 
   function bloquePalabra(a) {
-    const mia = estado.palabras[a.id];
-    if (mia && !ui.editarPalabra) {
-      return h('div', { class: 'bloque' },
-        h('h2', null, 'Tu palabra para Sage'),
-        h('div', { class: 'codigo', style: { letterSpacing: '0', fontSize: '34px' } }, mia),
-        h('p', { class: 'sutil' }, 'Ya está en la pantalla. Mientras empezamos, toma algo y saluda.'),
-        h('button', { class: 'btn link', onclick: () => set({ editarPalabra: true }) }, 'Cambiar mi palabra'));
-    }
+    const mias = palabrasDe(estado, a.id);
+    const lleno = mias.length >= MAX_PALABRAS;
     return h('div', { class: 'bloque' },
       h('h1', null, `Hola, ${primerNombre(a)}`),
-      h('p', null, 'Para empezar: ¿qué palabra te viene a la mente cuando piensas en Sage?'),
-      h('input', { class: 'campo', 'data-k': 'palabra', maxlength: MAX_PALABRA, placeholder: 'Una palabra', value: mia || '', oninput: borrador,
-        onkeydown: (e) => { if (e.key === 'Enter') enviarPalabra(a); } }),
-      h('button', { class: 'btn ancho', onclick: () => enviarPalabra(a) }, 'Enviar mi palabra'),
-      err('palabra'));
+      h('p', null, '¿Qué palabras te vienen a la mente cuando piensas en Sage? Puedes poner hasta cinco, una a la vez.'),
+      mias.length ? h('div', { class: 'mis-palabras', role: 'list', 'aria-label': 'Tus palabras' }, mias.map((p, i) =>
+        h('span', { class: 'mi-palabra', role: 'listitem' }, p,
+          h('button', { 'aria-label': `Quitar ${p}`, onclick: () => hacer('palabra', 'borrarPalabra', { asistente: a.id, indice: i }) }, '×')))) : null,
+      lleno
+        ? h('p', { class: 'sutil' }, 'Ya pusiste tus cinco palabras y están en la pantalla. Si quieres cambiar una, quítala con la ×.')
+        : [h('input', { class: 'campo', 'data-k': 'palabra', maxlength: MAX_PALABRA, placeholder: mias.length ? 'Otra palabra' : 'Una palabra', oninput: borrador,
+            'aria-label': 'Escribe una palabra', onkeydown: (e) => { if (e.key === 'Enter') enviarPalabra(a); } }),
+          h('button', { class: 'btn ancho', onclick: () => enviarPalabra(a) }, mias.length ? `Agregar palabra (${mias.length} de ${MAX_PALABRAS})` : 'Enviar mi palabra')],
+      err('palabra'),
+      mias.length ? h('p', { class: 'sutil' }, 'Mira la pantalla del frente: ahí aparece la sala en el mapa y sus palabras.') : null);
   }
-  function enviarPalabra(a) { hacer('palabra', 'guardarPalabra', { asistente: a.id, texto: valor('palabra') }, () => { ui.editarPalabra = false; limpiar('palabra'); }); }
+  function enviarPalabra(a) { hacer('palabra', 'guardarPalabra', { asistente: a.id, texto: valor('palabra') }, () => limpiar('palabra')); }
 
   const espera = (titulo, texto) => h('div', { class: 'espera' },
     h('div', { class: 'dorso' }, h('img', { src: 'assets/sage-logo.svg', alt: '' })),
@@ -300,7 +323,7 @@ export function montarCliente(raiz, store, yo, pendiente = null) {
       h('p', { class: 'sutil' }, 'Seis preguntas cortas. Todas son opcionales.'),
       PREGUNTAS.map(p => h('div', { class: 'bloque' },
         h('label', { for: 'q-' + p.id, style: { fontWeight: 700, fontSize: '17px', color: 'var(--navy)' } }, p.texto),
-        p.id === 'p1' && estado.palabras[a.id] ? h('p', { class: 'antes' }, 'Al llegar elegiste ', h('b', null, estado.palabras[a.id]), '.') : null,
+        p.id === 'p1' && palabrasDe(estado, a.id).length ? h('p', { class: 'antes' }, 'Al llegar elegiste ', h('b', null, palabrasDe(estado, a.id).join(', ')), '.') : null,
         p.ayuda ? h('p', { class: 'sutil' }, p.ayuda) : null,
         p.tipo === 'multiple'
           ? h('div', { class: 'chips', role: 'group', 'aria-label': p.texto }, p.opciones.map(o => {

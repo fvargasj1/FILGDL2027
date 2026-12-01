@@ -4,6 +4,7 @@ import { MAX_FRASES } from '../contenido/experiencia.js';
 import { limpiarExperiencia, unirExperiencia, recursosCompletos, fraseDeClave } from './experiencia.js';
 
 export const FASES = ['llegada', 'apertura', 'experiencia', 'ronda1', 'ronda2', 'cuentanos', 'cierre', 'gracias'];
+export const MAX_PALABRAS = 5;
 export const MAX_PALABRA = 30, MAX_COMENTARIO = 280, MAX_MOTIVO = 200, MAX_EQUIPO = 5;
 export const RESPUESTAS_RETO = { si: 'Sí, nos pasa', aveces: 'A veces', no: 'No nos pasa' };
 export { MAX_CARTAS_EQUIPO };
@@ -20,6 +21,10 @@ export class ErrorJuego extends Error {
   constructor(codigo, mensaje) { super(mensaje); this.codigo = codigo; this.name = 'ErrorJuego'; }
 }
 const falla = (codigo, mensaje) => { throw new ErrorJuego(codigo, mensaje); };
+
+// Palabras de una persona (las sesiones viejas guardaban una sola, como texto).
+export const palabrasDe = (e, id) => { const v = e.palabras?.[id]; return Array.isArray(v) ? v : v ? [v] : []; };
+export const todasLasPalabras = (e) => Object.keys(e.palabras ?? {}).flatMap(id => palabrasDe(e, id));
 
 export function estadoInicial(asistentes) {
   const mapa = {};
@@ -48,29 +53,39 @@ function salir(e, id) {
 
 export const ACCIONES = {
   // Quien no está en la lista previa se registra desde su celular. El id lo genera el celular.
-  registrar(e, { id, nombre, institucion, pais, correo }, { ahora }) {
+  registrar(e, { id, nombre, institucion, cargo, pais, ciudad, correo }, { ahora }) {
     const t = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
-    const n = t(nombre, 80), i = t(institucion, 120), p = t(pais, 60), c = t(correo, 120).toLowerCase();
+    const n = t(nombre, 80), i = t(institucion, 120), g = t(cargo, 100), p = t(pais, 60), ci = t(ciudad, 60), c = t(correo, 120).toLowerCase();
     if (!/^n-[\w-]{4,40}$/.test(String(id ?? '')) || e.asistentes[id]) falla('id', 'No pudimos crear tu registro. Intenta de nuevo.');
     if (n.length < 4 || !n.includes(' ')) falla('nombre', 'Escribe tu nombre y apellido.');
     if (!i) falla('institucion', 'Escribe tu institución.');
     if (!p) falla('pais', 'Escribe tu país.');
+    if (!ci) falla('ciudad', 'Escribe tu ciudad.');
     if (!CORREO.test(c)) falla('correo', 'Revisa tu correo: parece incompleto.');
     const ya = Object.values(e.asistentes).find(a => (a.correo && a.correo.toLowerCase() === c) || llaveNombre(a.nombre) === llaveNombre(n));
     if (ya) falla('duplicado', `Ya hay un registro de ${ya.nombre}. Búscalo por tu nombre y tócalo para entrar.`);
-    e.asistentes[id] = { id, nombre: n, institucion: i, pais: p, correo: c, registro: 'evento', ingreso: ahora(), reinicios: 0, equipo: null };
+    e.asistentes[id] = { id, nombre: n, institucion: i, cargo: g, pais: p, ciudad: ci, correo: c, registro: 'evento', ingreso: ahora(), reinicios: 0, equipo: null };
   },
   ingresar(e, { asistente }, { ahora }) {
     const a = persona(e, asistente);
     if (!a.ingreso) a.ingreso = ahora();
   },
+  // Hasta 5 palabras por persona; cada envío suma una.
   guardarPalabra(e, { asistente, texto }) {
     persona(e, asistente);
-    const t = String(texto ?? '').trim().slice(0, MAX_PALABRA);
+    const t = String(texto ?? '').trim().replace(/\s+/g, ' ').slice(0, MAX_PALABRA);
     if (!t) falla('vacio', 'Escribe una palabra.');
-    e.palabras[asistente] = t;
+    const mias = palabrasDe(e, asistente);
+    if (mias.some(p => p.toLowerCase() === t.toLowerCase())) falla('repetida', 'Ya pusiste esa palabra.');
+    if (mias.length >= MAX_PALABRAS) falla('max-palabras', `Ya pusiste ${MAX_PALABRAS} palabras. Quita una para agregar otra.`);
+    e.palabras[asistente] = [...mias, t];
   },
-  borrarPalabra(e, { asistente }) { delete e.palabras[asistente]; },
+  // Sin índice borra todas las palabras de la persona.
+  borrarPalabra(e, { asistente, indice }) {
+    if (indice == null) { delete e.palabras[asistente]; return; }
+    const mias = palabrasDe(e, asistente).filter((_, i) => i !== indice);
+    if (mias.length) e.palabras[asistente] = mias; else delete e.palabras[asistente];
+  },
 
   // Escanear la carta de un reto: entra al equipo de ese reto (se crea si nadie lo ha escaneado).
   unirseReto(e, { asistente, reto }) {

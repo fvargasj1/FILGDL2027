@@ -13,7 +13,7 @@ function sesion(fase) {
   if (fase) run('cambiarFase', { fase });
   return { run, get e() { return e; } };
 }
-const nuevo = { id: 'n-abc123', nombre: 'Rosa Elena Quintero', institucion: 'Universidad de Prueba', pais: 'México', correo: 'rosa.quintero@prueba.mx' };
+const nuevo = { id: 'n-abc123', nombre: 'Rosa Elena Quintero', institucion: 'Universidad de Prueba', pais: 'México', ciudad: 'Puebla', correo: 'rosa.quintero@prueba.mx' };
 
 test('formato 4', () => assert.equal(FORMATO, 4));
 
@@ -53,6 +53,7 @@ test('registrar: valida campos', () => {
   lanza(() => s.run('registrar', { ...nuevo, nombre: ' Ro ' }), 'nombre');
   lanza(() => s.run('registrar', { ...nuevo, institucion: '' }), 'institucion');
   lanza(() => s.run('registrar', { ...nuevo, pais: ' ' }), 'pais');
+  lanza(() => s.run('registrar', { ...nuevo, ciudad: ' ' }), 'ciudad');
   lanza(() => s.run('registrar', { ...nuevo, correo: 'rosa@' }), 'correo');
   lanza(() => s.run('registrar', { ...nuevo, id: 'p01' }), 'id');
 });

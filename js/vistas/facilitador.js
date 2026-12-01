@@ -1,5 +1,5 @@
 import { h, pintar, logoSage, nombreEquipo, datosCarta, reloj } from './ui.js';
-import { FASES, equiposActivos, RESPUESTAS_RETO, MAX_CARTAS_EQUIPO, resumenVoto } from '../logica/estado.js';
+import { FASES, equiposActivos, RESPUESTAS_RETO, MAX_CARTAS_EQUIPO, resumenVoto, palabrasDe, todasLasPalabras } from '../logica/estado.js';
 import { config } from '../config.js';
 import { cargarLibreria } from '../cargar-libreria.js';
 import { VERSION } from '../version.js';
@@ -91,10 +91,10 @@ export function montarFacilitador(raiz, store) {
           h('div', { class: 'q' }, `${RESPUESTAS_RETO[r.pasa]}${r.comentario ? ': ' + r.comentario : ''}`, h('small', null, `${estado.asistentes[id]?.nombre}, equipo ${nombreEquipo(r.reto)}`)),
           r.comentario ? conConfirmar('com' + id, 'Borrar comentario', () => hacer('borrarComentario', { asistente: id })) : null)))),
 
-      h('section', null, h('h2', null, `Palabras (${Object.keys(estado.palabras).length})`),
-        h('div', { class: 'filas' }, Object.entries(estado.palabras).map(([id, p]) => h('div', { class: 'fila' },
+      h('section', null, h('h2', null, `Palabras (${todasLasPalabras(estado).length})`),
+        h('div', { class: 'filas' }, Object.keys(estado.palabras).flatMap(id => palabrasDe(estado, id).map((p, i) => h('div', { class: 'fila' },
           h('div', { class: 'q' }, p, h('small', null, estado.asistentes[id]?.nombre)),
-          conConfirmar('pal' + id, 'Borrar', () => hacer('borrarPalabra', { asistente: id })))))),
+          conConfirmar(`pal${id}-${i}-${p}`, 'Borrar', () => hacer('borrarPalabra', { asistente: id, indice: i }))))))),
 
       h('section', null, h('h2', null, 'Asistentes'),
         h('div', { class: 'filas' }, personas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(a => h('div', { class: 'fila' },

@@ -34,7 +34,7 @@ test('aplicar no muta el estado de entrada', () => {
 test('palabra se recorta a 30 y no puede estar vacía', () => {
   const s = sesion();
   s.run('guardarPalabra', { asistente: 'p01', texto: '  ' + 'x'.repeat(40) });
-  assert.equal(s.e.palabras.p01.length, 30);
+  assert.equal(s.e.palabras.p01[0].length, 30);
   lanza(() => s.run('guardarPalabra', { asistente: 'p01', texto: '   ' }), 'vacio');
 });
 
